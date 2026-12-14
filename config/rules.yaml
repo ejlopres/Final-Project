@@ -1,0 +1,42 @@
+# Thresholds for the end-of-season report.
+# Every value here can be changed without touching any code.
+
+# Minimum playing time for a season to count in comparisons and rankings.
+min_pa: 200          # hitters: plate appearances
+min_ip: 50           # pitchers: innings pitched
+
+# How many players count as a team's "top performers" (ranked by WAR).
+top_n: 10
+
+# Rule 1 - Aging core: a player in the team's top `top_n` by WAR who is `age` or older.
+aging_core:
+  top_n: 5
+  age: 33
+
+# Rule 2 - Production drop: change from last season (both seasons need min_pa / min_ip).
+production_drop:
+  war: 1.0           # WAR fell by at least this much
+  ops: 0.080         # hitters: OPS fell by at least this much
+  era: 0.75          # pitchers: ERA rose by at least this much
+
+# Rule 3 - Rating decline: a core rating fell by at least `drop` since last season's snapshot.
+# NOTE: tuned for the 1-10 rating display scale. If your game shows 20-80, raise `drop`
+# (for example to 5).
+rating_decline:
+  drop: 1
+  hitter_ratings: [contact, gap, power, eye, strikeouts]
+  pitcher_ratings: [stuff, movement, control, hra]
+
+# Rule 4 - Weak position: team WAR at a position is in the bottom `quantile` of the league.
+weak_position:
+  quantile: 0.25
+
+# Rule 5 - Pitching gap: team ERA is worse than the league average by at least `margin`.
+pitching_gap:
+  margin: 0.50
+  starter_share: 0.5  # a pitcher is a starter if at least this share of his games were starts
+
+# Rule 6 - Expiring star: one of the team's top `top_n` performers whose contract ends
+# within `years` season(s). years: 1 means the contract ends after the season being reported.
+expiring_star:
+  years: 1

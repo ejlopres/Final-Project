@@ -162,3 +162,12 @@ cython_debug/
 #.idea/
 
 
+
+# OOTP project: files the pipeline generates (folders are kept with .gitkeep)
+output/*
+!output/.gitkeep
+cache/*
+!cache/.gitkeep
+data/archive/*
+!data/archive/.gitkeep
+.streamlit/secrets.toml
