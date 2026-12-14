@@ -21,15 +21,16 @@ DEFAULTS = {
     "min_ip": 50,
     "top_n": 10,
     "aging_core": {"top_n": 5, "age": 33},
-    "production_drop": {"war": 1.0, "ops": 0.080, "era": 0.75},
+    "production_drop": {"war": 2.0, "ops": 0.120, "era": 1.5},
     "rating_decline": {
         "drop": 1,
+        "top_n": 10,
         "hitter_ratings": ["contact", "gap", "power", "eye", "strikeouts"],
         "pitcher_ratings": ["stuff", "movement", "control", "hra"],
     },
-    "weak_position": {"quantile": 0.25},
+    "weak_position": {"quantile": 0.25, "max_war": 1.5},
     "pitching_gap": {"margin": 0.50, "starter_share": 0.5},
-    "expiring_star": {"years": 1},
+    "expiring_star": {"top_n": 5, "min_war": 4.0, "years": 1},
 }
 
 
@@ -74,7 +75,8 @@ def validate_config(config):
     """Raise ConfigError if any setting is missing its type or is out of range."""
     try:
         for path in ["min_pa", "min_ip", "top_n", "aging_core.top_n", "aging_core.age", "production_drop.war",
-                     "production_drop.ops", "production_drop.era", "rating_decline.drop", "pitching_gap.margin",
+                     "production_drop.ops", "production_drop.era", "rating_decline.drop", "rating_decline.top_n",
+                     "weak_position.max_war", "pitching_gap.margin", "expiring_star.top_n", "expiring_star.min_war",
                      "expiring_star.years"]:
             _require_number(config, path)
         _require_number(config, "weak_position.quantile", 0.0, 1.0)
