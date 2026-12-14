@@ -22,11 +22,14 @@ PLAYERS = pd.DataFrame({
 
 
 def hitters(rows):
-    return pd.DataFrame(rows, columns=["player_id", "year", "team_id", "pa", "war", "ops"])
+    frame = pd.DataFrame(rows, columns=["player_id", "year", "team_id", "pa", "war", "ops"])
+    return frame.assign(g=frame["pa"] // 4)      # about four plate appearances a game
 
 
 def pitchers(rows):
-    return pd.DataFrame(rows, columns=["player_id", "year", "team_id", "ip", "war", "era", "role"])
+    frame = pd.DataFrame(rows, columns=["player_id", "year", "team_id", "ip", "war", "era", "role"])
+    games = np.where(frame["role"] == "starter", frame["ip"] // 6, frame["ip"]).astype(int)
+    return frame.assign(g=games, gs=np.where(frame["role"] == "starter", games, 0))
 
 
 def seasons_fixture():
@@ -118,7 +121,7 @@ def test_year_over_year_does_not_mix_a_hitter_row_with_a_pitcher_row():
 # ---------------------------------------------------------------- position WAR
 def test_position_war_has_every_team_and_position_with_zeros_filled_in():
     result = transform.team_position_war(seasons_fixture(), TEAMS, 2028)
-    assert len(result) == 2 * len(transform.FIELD_POSITIONS)
+    assert len(result) == 2 * len(transform.FIELD_POSITIONS)      # no DH on the fixture teams, so no DH column
     cell = result.set_index(["team_id", "pos_label"])["war"]
     assert cell[(1, "SS")] == pytest.approx(3.0)
     assert cell[(2, "1B")] == pytest.approx(4.0)
@@ -232,41 +235,43 @@ def sample():
     teams = clean.clean_teams(load_table(latest, "teams.csv"))
     players = clean.clean_players(load_table(latest, "players.csv"))
     batting = clean.clean_batting(load_table(latest, "players_career_batting_stats.csv"))
-    pitching = clean.clean_pitching(load_table(latest, "players_career_pitching_stats.csv"))
+    pitching = clean.clean_pitching(load_table(latest, "players_career_pitching_stats.csv"),
+                                    config["pitching_gap"]["starter_share"])
+    fielding = clean.clean_fielding(load_table(latest, "players_career_fielding_stats.csv"))
     hitter_ratings = {s: clean.clean_hitter_ratings(load_table(f, "players_batting.csv"),
                                                     config["rating_decline"]["hitter_ratings"])
                       for s, f in snapshots.items()}
     pitcher_ratings = {s: clean.clean_pitcher_ratings(load_table(f, "players_pitching.csv"),
                                                       config["rating_decline"]["pitcher_ratings"])
                        for s, f in snapshots.items()}
-    seasons = transform.build_player_seasons(batting, pitching, players, teams, config)
+    seasons = transform.build_player_seasons(batting, pitching, players, teams, config, fielding)
     standings = clean.clean_standings(load_table(latest, "team_history_record.csv"))
-    return {"teams": teams, "pitching": pitching, "seasons": seasons, "standings": standings,
-            "ratings": transform.ratings_long(hitter_ratings, pitcher_ratings)}
+    return {"teams": teams, "pitching": pitching, "seasons": seasons, "standings": standings, "batting": batting,
+            "fielding": fielding, "ratings": transform.ratings_long(hitter_ratings, pitcher_ratings)}
 
 
-def test_sample_hitters_with_200_pa_in_both_years_match_the_exploration(sample):
+def test_sample_regulars_in_both_years(sample):
     yoy = transform.year_over_year(sample["seasons"], 2028)
-    assert (yoy["kind"] == "hitter").sum() == 73
+    assert (yoy["kind"] == "hitter").sum() == 249 and len(yoy) == 464
 
 
-def test_sample_contact_changes_match_the_exploration(sample):
+def test_sample_contact_changes_cover_the_whole_player_pool(sample):
     changes = transform.rating_changes(sample["ratings"], 2028)
     contact = changes[(changes["rating"] == "contact") & (changes["kind"] == "hitter")]
     assert set(contact["previous_season"]) == {2027}
-    assert contact["change"].value_counts().to_dict() == {0.0: 851, 1.0: 118, -1.0: 8, 2.0: 2}
+    assert contact["change"].value_counts().to_dict() == {0.0: 7647, 1.0: 1035, -1.0: 128, 2.0: 22, -2.0: 2, 3.0: 2}
 
 
 def test_sample_team_summary_matches_the_standings(sample):
     summary = transform.build_team_summary(sample["standings"], sample["seasons"], sample["teams"], 2028)
-    assert len(summary) == 8
-    la = summary[summary["abbr"] == "LA"].iloc[0]
-    assert (la["w"], la["win_change"], la["best_player"]) == (109, 19, "Manny Leyva")
+    assert len(summary) == 30
+    best = summary.sort_values("w", ascending=False).iloc[0]
+    assert (best["abbr"], best["w"], best["win_change"], best["best_player"]) == ("FW", 99, 24, "Jordan Gavilan")
 
 
 def test_sample_position_war_covers_every_team_and_position(sample):
     result = transform.team_position_war(sample["seasons"], sample["teams"], 2028)
-    assert len(result) == 8 * len(transform.FIELD_POSITIONS)
+    assert len(result) == 30 * len(transform.HITTER_SLOTS)          # every team has a DH in this league
     assert result["war"].notna().all()
 
 
@@ -274,3 +279,107 @@ def test_sample_pitching_gap_is_balanced_around_zero(sample):
     result = transform.pitching_by_role(sample["pitching"], sample["teams"], 2028)
     weighted = (result["gap"] * result["outs"]).groupby(result["role"]).sum() / result.groupby("role")["outs"].sum()
     assert weighted.abs().max() < 1e-9      # weighted by innings, team gaps cancel out against the league
+
+
+# ------------------------------------------------------- depth chart and roster
+@pytest.fixture(scope="module")
+def sample_depth_inputs():
+    folder = Path(__file__).resolve().parent.parent / "data" / "sample" / "season_2028"
+    config = load_config()
+    batting = clean.clean_batting(load_table(folder, "players_career_batting_stats.csv"))
+    fielding = clean.clean_fielding(load_table(folder, "players_career_fielding_stats.csv"))
+    seasons = transform.build_player_seasons(
+        batting, clean.clean_pitching(load_table(folder, "players_career_pitching_stats.csv"),
+                                      config["pitching_gap"]["starter_share"]),
+        clean.clean_players(load_table(folder, "players.csv")), clean.clean_teams(load_table(folder, "teams.csv")),
+        config, fielding)
+    return seasons, fielding, batting
+
+
+def test_slot_is_the_position_for_hitters_and_the_role_for_pitchers():
+    seasons = seasons_fixture().set_index(["player_id", "year"])["slot"]
+    assert seasons[(10, 2028)] == "SS" and seasons[(20, 2028)] == "SP" and seasons[(21, 2028)] == "RP"
+
+
+def test_hitter_slots_come_from_games_fielded_and_dh_from_games_batted():
+    batting = pd.DataFrame({"player_id": [1, 2, 3], "year": 2028, "g": [150, 140, 100]})
+    fielding = pd.DataFrame({"player_id": [1, 1, 2], "year": 2028, "position": [6, 4, 3], "pos_label": ["SS", "2B", "1B"],
+                             "g": [100, 30, 60]})
+    slots = transform.hitter_slots(batting, fielding).set_index("player_id")
+    assert slots.loc[1, "slot"] == "SS" and slots.loc[1, "slot_games"] == 100
+    assert slots.loc[2, "slot"] == "DH" and slots.loc[2, "dh_games"] == 80      # batted 140, fielded 60
+    assert slots.loc[3, "slot"] == "DH" and slots.loc[3, "dh_games"] == 100     # never fielded at all
+
+
+def test_depth_chart_fills_every_spot_for_every_team(sample_depth_inputs):
+    seasons, fielding, batting = sample_depth_inputs
+    depth = transform.depth_chart(seasons, 2028, fielding, batting, rotation_size=5, bullpen_size=8)
+    counts = depth.groupby(["abbr", "slot"]).size().unstack()
+    assert (counts[transform.HITTER_SLOTS] == 1).all().all()
+    assert (counts["SP"] <= 5).all() and (counts["SP"] >= 3).all() and (counts["RP"] == 8).all()
+    lineup = depth[depth["slot"].isin(transform.HITTER_SLOTS)]
+    assert not lineup.duplicated(["abbr", "player_id"]).any()       # one player never fills two spots
+
+
+def test_depth_chart_picks_the_most_games_at_each_position(sample_depth_inputs):
+    seasons, fielding, batting = sample_depth_inputs
+    depth = transform.depth_chart(seasons, 2028, fielding, batting)
+    bro = depth[(depth["abbr"] == "BRO") & depth["slot"].isin(transform.HITTER_SLOTS)].set_index("slot")
+    assert bro.loc["C", "name"] == "Miguel Reyes" and bro.loc["C", "slot_g"] == 67
+    assert bro.loc["DH", "name"] == "Joe Brady" and bro.loc["DH", "slot_g"] == 83
+
+
+def test_depth_chart_uses_the_best_games_total_when_two_players_want_one_spot():
+    teams = pd.DataFrame({"team_id": [1], "team": ["A"], "abbr": ["A"]})
+    players = pd.DataFrame({"player_id": [1, 2], "name": ["Ann", "Bo"], "age": [25, 30], "pos_label": ["SS", "SS"]})
+    batting = pd.DataFrame({"player_id": [1, 2], "year": 2028, "team_id": 1, "g": [120, 130], "pa": [500, 550],
+                            "war": [2.0, 3.0], "ops": [0.8, 0.8]})
+    fielding = pd.DataFrame({"player_id": [1, 2, 2], "year": 2028, "team_id": 1, "position": [6, 6, 4],
+                             "pos_label": ["SS", "SS", "2B"], "g": [120, 100, 30], "gs": [110, 90, 25],
+                             "ip": [900.0, 800.0, 200.0]})
+    seasons = transform.build_player_seasons(batting, pitchers([]).iloc[0:0], players, teams, CONFIG, fielding)
+    depth = transform.depth_chart(seasons, 2028, fielding, batting).set_index("slot")
+    assert depth.loc["SS", "name"] == "Ann"          # 120 games beats 100
+    assert depth.loc["2B", "name"] == "Bo"           # Bo moves to where he still has games
+
+
+def test_rotation_is_ranked_by_war(sample_depth_inputs):
+    seasons, fielding, batting = sample_depth_inputs
+    depth = transform.depth_chart(seasons, 2028, fielding, batting)
+    oak = depth[(depth["abbr"] == "OAK") & (depth["slot"] == "SP")].sort_values("rank")
+    assert list(oak["war"]) == sorted(oak["war"], reverse=True)
+    assert oak.iloc[0]["name"] == "Fernando Galvan"
+
+
+def test_roster_change_marks_a_small_sample_last_season():
+    roster = transform.roster_change(seasons_fixture(), 2028).set_index("player_id")
+    assert roster.loc[11, "small_sample"] and roster.loc[11, "pa_prev"] == 150     # Ivy: 150 PA in 2027
+    assert not roster.loc[10, "small_sample"]
+    assert not roster.loc[21, "small_sample"]            # no season before at all, so nothing to mark
+    assert roster.loc[11, "war_change"] == pytest.approx(3.0)                      # still has a change to show
+
+
+def test_roster_change_keeps_everyone_and_groups_them():
+    roster = transform.roster_change(seasons_fixture(), 2028)
+    assert set(roster["player_id"]) == {10, 11, 12, 20, 21}
+    assert list(roster.drop_duplicates("group")["group"])[:1] == ["Position players"]
+    rae = roster[roster["player_id"] == 21].iloc[0]
+    assert rae["group"] == "Relievers" and pd.isna(rae["war_prev"])
+    hal = roster[roster["player_id"] == 10].iloc[0]
+    assert hal["war_change"] == pytest.approx(-2.0)
+
+
+def test_ratings_wide_puts_a_players_ratings_on_one_row():
+    changes = pd.DataFrame({"player_id": [10, 10, 20], "kind": ["hitter", "hitter", "pitcher"],
+                            "rating": ["contact", "power", "stuff"], "previous_season": 2027,
+                            "previous": [5, 6, 7], "current": [6, 5, 7], "change": [1, -1, 0],
+                            "name": ["Hal Hitter", "Hal Hitter", "Pat Pitcher"], "abbr": ["LA", "LA", "LA"]})
+    wide = transform.ratings_wide(changes, seasons_fixture(), 2028).set_index("player_id")
+    assert len(wide) == 2
+    assert (wide.loc[10, "contact"], wide.loc[10, "contact_change"], wide.loc[10, "net"]) == (6, 1, 0)
+    assert wide.loc[10, "group"] == "Position players" and wide.loc[20, "group"] == "Starting pitchers"
+
+
+def test_ratings_wide_handles_no_changes():
+    empty = pd.DataFrame(columns=transform.RATING_CHANGE_COLUMNS + ["name", "abbr"])
+    assert transform.ratings_wide(empty, seasons_fixture(), 2028).empty

@@ -31,7 +31,30 @@ DEFAULTS = {
     "weak_position": {"quantile": 0.25, "max_war": 1.5},
     "pitching_gap": {"margin": 0.50, "starter_share": 0.5},
     "expiring_star": {"top_n": 5, "min_war": 4.0, "years": 1},
+    # The starting concern level the dashboard gives each rule's flags (the user can change any of them).
+    "concern_tiers": {
+        "Aging core": "Medium", "Production drop": "High", "Rating decline": "Low",
+        "Weak position": "Medium", "Pitching gap": "High", "Expiring star": "High",
+    },
+    # The Future tab: prospects, contract value and suggested moves.
+    "future": {
+        "dollars_per_war": 10_000_000,
+        "prospect_max_age": 24,
+        "prospect_min_potential": 7,
+        "prospect_min_gap": 1,
+        "ready_rating": 5,
+        "blocker_age": 31,
+        "rotation_size": 5,
+        "bullpen_size": 8,
+        "needs": 3,
+        "suggestions": 3,
+        "trade_min_war": 2.0,
+        "fa_min_rating": 5,
+        "offload_overpay": 5_000_000,
+    },
 }
+
+TIERS = ["High", "Medium", "Low", "Dismissed"]
 
 
 class ConfigError(Exception):
@@ -61,14 +84,24 @@ def _require_number(config, path, minimum=0.0, maximum=None):
         raise ConfigError(f"'{path}' must be {limit}, got {value}")
 
 
-def _require_ratings(config, path, allowed):
+def _require_ratings(config, section, path, allowed):
     """Check that a list of rating names is not empty and only uses ratings we can read."""
-    value = config["rating_decline"][path]
+    value = config[section][path]
     if not isinstance(value, list) or not value:
-        raise ConfigError(f"'rating_decline.{path}' must be a non-empty list")
+        raise ConfigError(f"'{section}.{path}' must be a non-empty list")
     unknown = [name for name in value if name not in allowed]
     if unknown:
-        raise ConfigError(f"'rating_decline.{path}' has unknown ratings {unknown}; choose from {list(allowed)}")
+        raise ConfigError(f"'{section}.{path}' has unknown ratings {unknown}; choose from {list(allowed)}")
+
+
+def _require_tiers(config):
+    """Check that every rule's starting concern level is one of TIERS."""
+    tiers = config["concern_tiers"]
+    if not isinstance(tiers, dict):
+        raise ConfigError("'concern_tiers' must map rule names to a level")
+    for rule, tier in tiers.items():
+        if tier not in TIERS:
+            raise ConfigError(f"'concern_tiers.{rule}' must be one of {TIERS}, got {tier!r}")
 
 
 def validate_config(config):
@@ -77,14 +110,21 @@ def validate_config(config):
         for path in ["min_pa", "min_ip", "top_n", "aging_core.top_n", "aging_core.age", "production_drop.war",
                      "production_drop.ops", "production_drop.era", "rating_decline.drop", "rating_decline.top_n",
                      "weak_position.max_war", "pitching_gap.margin", "expiring_star.top_n", "expiring_star.min_war",
-                     "expiring_star.years"]:
+                     "expiring_star.years", "future.dollars_per_war", "future.prospect_max_age",
+                     "future.prospect_min_potential", "future.prospect_min_gap", "future.ready_rating",
+                     "future.blocker_age",
+                     "future.needs", "future.suggestions", "future.trade_min_war",
+                     "future.fa_min_rating", "future.offload_overpay"]:
             _require_number(config, path)
+        _require_number(config, "future.rotation_size", 1)
+        _require_number(config, "future.bullpen_size", 1)
         _require_number(config, "weak_position.quantile", 0.0, 1.0)
         _require_number(config, "pitching_gap.starter_share", 0.0, 1.0)
     except (KeyError, TypeError) as error:
         raise ConfigError(f"A setting is missing or has the wrong shape: {error}") from error
-    _require_ratings(config, "hitter_ratings", HITTER_RATINGS)
-    _require_ratings(config, "pitcher_ratings", PITCHER_RATINGS)
+    _require_ratings(config, "rating_decline", "hitter_ratings", HITTER_RATINGS)
+    _require_ratings(config, "rating_decline", "pitcher_ratings", PITCHER_RATINGS)
+    _require_tiers(config)
 
 
 def load_config(path=None):

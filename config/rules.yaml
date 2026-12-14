@@ -48,3 +48,31 @@ expiring_star:
   top_n: 5
   min_war: 4.0
   years: 1
+
+# Starting concern level for each rule's flags on the dashboard's Concerns tab.
+# Levels: High, Medium, Low, Dismissed. The user can change any flag's level in the
+# dashboard; those choices are saved next to the report and win over these defaults.
+concern_tiers:
+  Aging core: Medium
+  Production drop: High
+  Rating decline: Low
+  Weak position: Medium
+  Pitching gap: High
+  Expiring star: High
+
+# The Future tab: prospects, contract value and suggested moves.
+future:
+  dollars_per_war: 10000000   # market price of one WAR, used for a player's value
+  prospect_max_age: 24        # a prospect is this age or younger
+  prospect_min_potential: 7   # ...with OOTP's potential rating (1-10) of at least this
+  prospect_min_gap: 1         # ...and at least this much room between potential and his rating now
+  ready_rating: 5             # a prospect whose current rating is this high is ready now; within 1.5 of it, 1-2 years away
+  blocker_age: 31             # an incumbent this old (or with under 1.5 WAR) is "in the way" of a prospect
+                              # who is ready now or 1-2 years away
+  rotation_size: 5            # starters shown in the rotation (most innings)
+  bullpen_size: 8             # relievers shown in the bullpen (most games)
+  needs: 3                    # how many of a team's weakest spots count as needs
+  suggestions: 3              # players suggested per need
+  trade_min_war: 2.0          # trade targets produced at least this much WAR
+  fa_min_rating: 5            # current free agents need at least this overall rating to be suggested
+  offload_overpay: 5000000    # suggest moving a player paid this much more than his WAR was worth

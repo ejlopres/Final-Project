@@ -4,10 +4,11 @@ Run the pipeline first (python code/project.py), then:
 
     streamlit run code/dashboard.py
 
-Pick a season and a team in the sidebar. The tabs show the team's report card, the
-concerns the six rules flagged, how players changed since last season, and how the team
-compares with the rest of the league. Everything is read from the files the pipeline saved
-in output/ (set OOTP_OUTPUT_DIR to read them from somewhere else).
+Pick a season and a team in the sidebar. The tabs show the team's report card and lineup,
+the concerns the six rules flagged (which you can sort into concern levels), how players
+changed since last season, how the team compares with the league, and The Future:
+prospects, suggested moves and value for money. Everything is read from the files the
+pipeline saved in output/ (set OOTP_OUTPUT_DIR to read them from somewhere else).
 """
 import os
 from pathlib import Path
@@ -16,20 +17,34 @@ import pandas as pd
 import streamlit as st
 
 import charts
+import display
+import future
 import rules
 import store
-from config import PROJECT_ROOT
+import transform
+from config import PROJECT_ROOT, TIERS
 
 OUTPUT_DIR = Path(os.environ.get("OOTP_OUTPUT_DIR", PROJECT_ROOT / "output"))
+TIER_COLORS = {"High": "red", "Medium": "orange", "Low": "blue", "Dismissed": "gray"}
 
 
 # ----------------------------------------------------------------------- helpers
 def page_theme():
-    """'dark' or 'light', matching the page. Older Streamlit versions cannot tell, so they get light."""
+    """'dark' or 'light', matching the page so the charts use the right colors.
+
+    A theme set in .streamlit/config.toml (theme.base) wins; otherwise newer Streamlit
+    reports the browser's light or dark setting; failing both, light.
+    """
     try:
-        return "dark" if st.context.theme.type == "dark" else "light"
-    except Exception:  # noqa: BLE001 - any failure just means "use the default"
-        return "light"
+        kind = st.get_option("theme.base")
+    except Exception:  # noqa: BLE001 - the option may not exist
+        kind = None
+    if kind is None:
+        try:
+            kind = st.context.theme.type
+        except Exception:  # noqa: BLE001 - older Streamlit has no st.context.theme
+            kind = None
+    return "dark" if kind == "dark" else "light"
 
 
 def ordinal(number):
@@ -68,11 +83,22 @@ def show(fig, key):
 
 
 def show_table(frame, **kwargs):
-    """Draw a table full width without the row numbers (works on older and newer Streamlit)."""
+    """Draw a table (or a pandas Styler) full width without row numbers, on older and newer Streamlit.
+
+    Tables up to 30 rows are drawn tall enough to show every row without scrolling.
+    """
+    rows = len(getattr(frame, "data", frame))
+    if rows <= 30 and "height" not in kwargs:
+        kwargs["height"] = 35 * (rows + 1) + 3
     try:
         st.dataframe(frame, hide_index=True, width="stretch", **kwargs)
     except TypeError:
         st.dataframe(frame, hide_index=True, use_container_width=True, **kwargs)
+
+
+def number(fmt, **kwargs):
+    """A number column with a printf-style format such as '%.1f' or '$%.1fM'."""
+    return st.column_config.NumberColumn(format=fmt, **kwargs)
 
 
 @st.cache_data(show_spinner=False)
@@ -81,26 +107,53 @@ def load_report(out_dir, season, generated_at):
     return store.load_tables(out_dir, season)
 
 
-# -------------------------------------------------------------------------- tabs
+# ------------------------------------------------------------------ team report
+def staff_tables(team, depth):
+    """The rotation (most innings, listed by WAR) and the bullpen (most games, listed by WAR)."""
+    staff = depth[depth["abbr"] == team]
+    war_bar = st.column_config.ProgressColumn(
+        "WAR", format="%.1f", min_value=min(0.0, float(depth["war"].min())), max_value=float(depth["war"].max()))
+    for slot, title, label in (("SP", "Rotation", "SP"), ("RP", "Bullpen", "RP")):
+        group = staff[staff["slot"] == slot].sort_values("rank")
+        st.markdown(f"**{title}**")
+        if group.empty:
+            st.caption("Nobody pitched in this role.")
+            continue
+        table = pd.DataFrame({"": [f"{label}{rank}" for rank in group["rank"]], "Pitcher": group["name"],
+                              "Age": group["age"], "G": group["g"], "GS": group["gs"],
+                              "IP": group["ip"].map(display.ip_text), "ERA": group["era"], "WAR": group["war"]})
+        if slot == "RP":
+            table = table.drop(columns="GS")
+        show_table(table, column_config={"ERA": number("%.2f"), "WAR": war_bar})
+
+
 def team_tab(team, tables, season, colors):
-    """Top performers on the left, highlights and a concern count on the right."""
-    summary, yoy, flags = tables["team_summary"], tables["year_over_year"], tables["flags"]
+    """The lineup on a diamond with the pitching staff below; highlights and top performers beside it."""
+    summary, flags = tables["team_summary"], tables["flags"]
     row = summary[summary["abbr"] == team].iloc[0]
-    left, right = st.columns([3, 2])
+    left, right = st.columns([3, 2], gap="large")
     with left:
-        st.subheader("Top performers")
-        show(charts.team_top_players(tables["player_seasons"], team, season, colors), f"top_{team}_{season}")
-        st.caption("WAR (wins above replacement) for the team's regulars. Hover a bar for position and OPS or ERA.")
+        st.subheader("Lineup")
+        show(charts.diamond(tables["depth_chart"], team, colors), f"diamond_{team}_{season}")
+        st.caption("The player with the most games at each position, from the fielding stats. DH is the player "
+                   "with the most games as designated hitter (games batted minus games fielded). Hover a name "
+                   "for games, plate appearances and OPS.")
+        st.subheader("Pitching staff")
+        staff_tables(team, tables["depth_chart"])
+        st.caption("Rotation: the five starters with the most innings. Bullpen: the relievers with the most "
+                   "games. Both are listed by WAR.")
     with right:
         st.subheader("Highlights")
         st.markdown(f"**Best player:** {row['best_player']} ({row['best_war']:.1f} WAR)")
-        mine = yoy[yoy["abbr"] == team]
+        mine = tables["roster_change"]
+        mine = mine[(mine["abbr"] == team) & mine["war_change"].notna()]
         if mine.empty:
             st.markdown("**Change since last season:** no earlier season to compare with")
         else:
             best, worst = mine.loc[mine["war_change"].idxmax()], mine.loc[mine["war_change"].idxmin()]
-            st.markdown(f"**Biggest improver:** {best['name']} ({best['war_change']:+.1f} WAR)")
-            st.markdown(f"**Biggest decline:** {worst['name']} ({worst['war_change']:+.1f} WAR)")
+            for title, player in (("Biggest improver", best), ("Biggest decline", worst)):
+                st.markdown(f"**{title}:** {player['name']} ({player['war_change']:+.1f} WAR)"
+                            + display.sample_note(player, season))
         st.subheader("Needs attention")
         counts = flags[flags["abbr"] == team]["rule"].value_counts()
         if counts.empty:
@@ -110,23 +163,67 @@ def team_tab(team, tables, season, colors):
                 if rule in counts:
                     st.markdown(f"- **{rule}:** {counts[rule]}")
             st.caption("See the Concerns tab for who and why.")
+        st.subheader("Top performers")
+        show(charts.team_top_players(tables["player_seasons"], team, season, colors), f"top_{team}_{season}")
 
 
-def concerns_tab(team, tables, config, colors):
-    """The team's flags as a table, plus how every team compares."""
+# --------------------------------------------------------------------- concerns
+def concern_card(item):
+    """One flag drawn as a small card."""
+    with st.container(border=True):
+        facts = [part for part in (item["slot"] if pd.notna(item["slot"]) else "",
+                                   f"age {int(item['age'])}" if pd.notna(item["age"]) else "",
+                                   item["playing"] if pd.notna(item["playing"]) else "",
+                                   f"{item['war']:.1f} WAR" if pd.notna(item["war"]) else "") if part]
+        st.markdown(f"**{item['who']}**" + (f" · {' · '.join(facts)}" if facts else ""))
+        st.caption(f"{item['rule']}: {item['detail']}")
+
+
+def concerns_tab(team, tables, season, config, colors):
+    """The team's flags with player details, sorted into concern levels the user can change and save."""
     flags = tables["flags"]
     mine = flags[flags["abbr"] == team]
     st.subheader("Concerns for this team")
     if mine.empty:
         st.success("No concerns flagged for this team.")
     else:
-        present = [rule for rule in rules.RULE_ORDER if rule in set(mine["rule"])]
-        chosen = st.multiselect("Show these rules", present, default=present, key="rules_shown")
-        view = mine[mine["rule"].isin(chosen)].copy()
-        view["who"] = view["name"].where(view["name"] != "", "Team")
-        show_table(view[["rule", "who", "detail"]].rename(columns={"rule": "Rule", "who": "Who", "detail": "Detail"}))
-        st.download_button("Download these concerns (CSV)", view[rules.FLAG_COLUMNS].to_csv(index=False),
-                           file_name=f"{team}_concerns.csv", mime="text/csv")
+        saved = store.load_tiers(OUTPUT_DIR, season)
+        details = display.concern_details(mine, tables["player_seasons"], season, saved, config["concern_tiers"])
+        board = st.container()       # filled in after the editor below, so it shows the latest levels
+        st.markdown("**Set concern levels**")
+        st.caption("Change a level in the first column. Your choices are saved with the report and remembered "
+                   "next time. Starting levels come from concern_tiers in config/rules.yaml.")
+        edited = st.data_editor(
+            details[["tier", "rule", "who", "slot", "age", "playing", "war", "detail"]],
+            hide_index=True, key=f"tiers_{season}_{team}",
+            disabled=["rule", "who", "slot", "age", "playing", "war", "detail"],
+            column_config={"tier": st.column_config.SelectboxColumn("Level", options=TIERS, required=True),
+                           "rule": "Rule", "who": "Player", "slot": "Pos", "age": number("%d", label="Age"),
+                           "playing": "Playing time", "war": number("%.1f", label="WAR"), "detail": "Why"},
+        )
+        changed = {key: new for key, old, new in zip(details["key"], details["tier"], edited["tier"]) if old != new}
+        details["tier"] = edited["tier"].to_numpy()
+        if changed:
+            try:
+                store.save_tiers(OUTPUT_DIR, season, changed)
+            except store.StoreError as error:
+                st.warning(f"Your levels apply for now but could not be saved: {error}")
+        with board:
+            columns = st.columns(3)
+            for column, tier in zip(columns, ["High", "Medium", "Low"]):
+                group = details[details["tier"] == tier]
+                with column:
+                    st.markdown(f"#### :{TIER_COLORS[tier]}[{tier}] ({len(group)})")
+                    for _, item in group.iterrows():
+                        concern_card(item)
+            dismissed = details[details["tier"] == "Dismissed"]
+            if not dismissed.empty:
+                with st.expander(f"Dismissed ({len(dismissed)})"):
+                    for _, item in dismissed.iterrows():
+                        concern_card(item)
+        export = mine.assign(level=details["tier"].to_numpy())
+        st.download_button("Download these concerns (CSV)", export[[*rules.FLAG_COLUMNS, "level"]].to_csv(index=False),
+                           file_name=f"{team}_{season}_concerns.csv", mime="text/csv")
     st.subheader("League comparison")
     show(charts.flags_by_team(flags, team, colors, rules.RULE_ORDER), f"flags_{team}")
     st.caption("Every team's concerns, stacked by rule. Hover a segment for the count.")
@@ -135,43 +232,64 @@ def concerns_tab(team, tables, config, colors):
             st.markdown(f"**{rule}** - {text}")
 
 
-def change_tab(team, tables, season, colors):
-    """Year-over-year change for the team's players, and rating changes."""
-    yoy, changes = tables["year_over_year"], tables["rating_changes"]
+# ----------------------------------------------------------------- year to year
+def change_tab(team, tables, season, config, colors):
+    """The roster next to last season (by position, then starters and relievers) and rating changes."""
+    yoy = tables["year_over_year"]
     st.subheader("Change in WAR since last season")
-    show(charts.war_change_bars(yoy, team, colors), f"change_{team}_{season}")
-    st.caption(f"Only players with enough playing time in both {season - 1} and {season} are compared.")
-    mine = yoy[yoy["abbr"] == team].sort_values("war_change", ascending=False)
-    if not mine.empty:
-        table = mine[["name", "pos_label", "war_prev", "war", "war_change", "ops_change", "era_change"]]
-        show_table(table.rename(columns={"name": "Player", "pos_label": "Pos", "war_prev": "WAR before", "war": "WAR now",
-                                         "war_change": "WAR change", "ops_change": "OPS change",
-                                         "era_change": "ERA change"}),
-                   column_config={c: st.column_config.NumberColumn(format="%.2f") for c in
-                                  ["WAR before", "WAR now", "WAR change", "OPS change", "ERA change"]})
+    show(charts.war_change_bars(tables["roster_change"], team, colors), f"change_{team}_{season}")
+    st.caption(f"Every player who played in both {season - 1} and {season}. * marks a small sample last season "
+               "(under the playing time minimum), so part of the change is a bigger role.")
+
+    st.subheader(f"Roster: {season} compared with {season - 1}")
+    st.caption("Grouped like a Baseball-Reference roster. Green is better than last season, red is worse "
+               "(for ERA, lower is better). Blank means he did not play in the majors last season.")
+    last = f"WAR {season - 1}"
+    formats = {"OPS": display.ops_text, "OPS +/-": "{:+.3f}", "ERA": "{:.2f}", "ERA +/-": "{:+.2f}", "Age": "{:.0f}",
+               "WAR": "{:.1f}", last: "{:.1f}", "WAR +/-": "{:+.1f}", "PA": "{:.0f}", "G": "{:.0f}", "GS": "{:.0f}"}
+    for group, table in display.roster_tables(tables["roster_change"], team, season).items():
+        st.markdown(f"**{group}**")
+        if table.empty:
+            st.caption("Nobody in this group.")
+            continue
+        show_table(display.style_table(table, formats, higher_better=["OPS +/-", "WAR +/-"],
+                                       lower_better=["ERA +/-"]))
+
     st.subheader("Rating changes")
+    changes = tables["rating_changes"]
     if changes.empty:
         st.info("There is no earlier rating snapshot to compare with. Export and add last season to see rating changes.")
-        return
-    previous = int(changes["previous_season"].iloc[0])
-    moved = changes[(changes["abbr"] == team) & (changes["change"] != 0)].sort_values("change")
-    st.caption(f"Core ratings now compared with the {previous} snapshot (the rating scale is the one used in your export).")
-    if moved.empty:
-        st.write("No core ratings moved for this team's players.")
     else:
-        show_table(moved[["name", "rating", "previous", "current", "change"]].rename(columns={
-            "name": "Player", "rating": "Rating", "previous": f"{previous}", "current": f"{season}", "change": "Change"}))
+        previous = int(changes["previous_season"].iloc[0])
+        st.caption(f"Each player's ratings now, with the change since the {previous} snapshot "
+                   f"(▲ up, ▼ down; the scale is the one in your export).")
+        only_changed = st.checkbox("Only players whose ratings changed", key="only_changed")
+        wide = transform.ratings_wide(changes, tables["player_seasons"], season)
+        for kind, title, names in (("hitter", "Position players", config["rating_decline"]["hitter_ratings"]),
+                                   ("pitcher", "Pitchers", config["rating_decline"]["pitcher_ratings"])):
+            table = display.ratings_table(wide, team, kind, names, only_changed)
+            st.markdown(f"**{title}**")
+            if table.empty:
+                st.caption("No players to show.")
+                continue
+            rating_columns = [column for column in table.columns if column not in ("Pos", "Player", "Age")]
+            show_table(display.style_table(table, {"Age": "{:.0f}"}, higher_better=rating_columns))
+
     st.subheader("League-wide movers")
+    st.caption(f"Regulars only: players with enough playing time in both {season - 1} and {season}.")
     low, high = st.columns(2)
     columns = {"name": "Player", "abbr": "Team", "war_change": "WAR change"}
     with low:
         st.markdown("**Biggest improvers**")
-        show_table(yoy.nlargest(5, "war_change")[list(columns)].rename(columns=columns))
+        show_table(yoy.nlargest(5, "war_change")[list(columns)].rename(columns=columns),
+                   column_config={"WAR change": number("%+.1f")})
     with high:
         st.markdown("**Biggest declines**")
-        show_table(yoy.nsmallest(5, "war_change")[list(columns)].rename(columns=columns))
+        show_table(yoy.nsmallest(5, "war_change")[list(columns)].rename(columns=columns),
+                   column_config={"WAR change": number("%+.1f")})
 
 
+# ----------------------------------------------------------------------- league
 def league_tab(team, tables, season, config, colors):
     """How the team compares with the rest of the league."""
     summary = tables["team_summary"].sort_values("w", ascending=False)
@@ -181,7 +299,8 @@ def league_tab(team, tables, season, config, colors):
                "record better or worse than its players' numbers suggest.")
     st.subheader("WAR by position")
     show(charts.position_heatmap(tables["position_war"], summary["abbr"].tolist(), team, colors), f"heat_{team}_{season}")
-    st.caption("Teams are listed by wins. Light cells are positions that produced little.")
+    st.caption("Teams are listed by wins. Green cells beat the league's typical position (the middle color is "
+               "the league median), red cells fall short.")
     st.subheader("Pitching compared with the league")
     show(charts.pitching_gap_chart(tables["pitching_roles"], config["pitching_gap"]["margin"], team, colors),
          f"pitch_{team}_{season}")
@@ -190,13 +309,126 @@ def league_tab(team, tables, season, config, colors):
     show_table(table.rename(columns={"team": "Team", "w": "W", "l": "L", "pct": "Pct", "win_change": "Wins vs last year",
                                      "hitter_war": "Hitter WAR", "pitcher_war": "Pitcher WAR",
                                      "flag_count": "Concerns"}),
-               column_config={"Pct": st.column_config.NumberColumn(format="%.3f"),
-                              "Hitter WAR": st.column_config.NumberColumn(format="%.1f"),
-                              "Pitcher WAR": st.column_config.NumberColumn(format="%.1f")})
+               column_config={"Pct": number("%.3f"), "Hitter WAR": number("%.1f"), "Pitcher WAR": number("%.1f")})
     st.subheader("League's best players")
     best = tables["top_performers"][["name", "abbr", "pos_label", "war"]]
     show_table(best.rename(columns={"name": "Player", "abbr": "Team", "pos_label": "Pos", "war": "WAR"}),
-               column_config={"WAR": st.column_config.NumberColumn(format="%.1f")})
+               column_config={"WAR": number("%.1f")})
+
+
+# ------------------------------------------------------------------- the future
+def prospects_section(team, tables, config):
+    """Young players with room to grow, the spot they are coming for, and who holds it now."""
+    settings = config["future"]
+    table = tables["prospects"]
+    mine = table[table["abbr"] == team]
+    st.caption(f"Players {settings['prospect_max_age']} or younger whose OOTP potential rating is at least "
+               f"{settings['prospect_min_potential']:g} (1-10 scale) and {settings['prospect_min_gap']:g}+ above "
+               f"their overall rating now. A typical MLB regular is about 5. Ready now means an overall rating "
+               f"of {settings['ready_rating']:g}+.")
+    if mine.empty:
+        st.info("No prospects in this organization meet the thresholds.")
+    else:
+        coming = mine[mine["status"] == future.PATH_OPEN]
+        for (slot, incumbent), group in coming.groupby(["slot", "incumbent"], sort=False):
+            names = " and ".join(f"{row['name']} ({int(row['age'])}, {row['eta'].lower()})"
+                                 for _, row in group.iterrows())
+            first = group.iloc[0]
+            until = str(first["incumbent_control"]).lower() if pd.notna(first["incumbent_control"]) else "no contract"
+            st.warning(f"**Make room at {slot}:** {names} {'is' if len(group) == 1 else 'are'} coming. "
+                       f"{incumbent} ({int(first['incumbent_age'])}, {first['incumbent_war']:.1f} WAR, {until}) "
+                       "is in the way - consider moving on.")
+        view = mine.assign(holder=[display.holder_text(row) for _, row in mine.iterrows()])
+        view = view[["name", "age", "slot", "level", "now", "potential", "eta", "status", "holder"]]
+        show_table(view.rename(columns={"name": "Player", "age": "Age", "slot": "Pos", "level": "Level", "now": "Now",
+                                        "potential": "Potential", "eta": "Arrival", "status": "Status",
+                                        "holder": "Spot held by"}),
+                   column_config={"Now": number("%.1f"),
+                                  "Potential": st.column_config.ProgressColumn("Potential", format="%.1f",
+                                                                               min_value=0.0, max_value=10.0)})
+        st.caption("Status: Path open = the holder is old or unproductive and the prospect is close, so the spot "
+                   "can be cleared. Upgrade later = the prospect should pass the holder in time. Blocked = the "
+                   "holder is better. Already there = the prospect holds the spot. Open spot = nobody holds it.")
+    with st.expander("The league's top prospects"):
+        best = table.sort_values("potential", ascending=False).head(15)
+        show_table(best[["name", "abbr", "age", "slot", "level", "now", "potential", "eta"]].rename(columns={
+            "name": "Player", "abbr": "Team", "age": "Age", "slot": "Pos", "level": "Level", "now": "Now",
+            "potential": "Potential", "eta": "Arrival"}),
+            column_config={"Now": number("%.1f"), "Potential": number("%.1f")})
+
+
+def moves_section(team, tables, season):
+    """Suggested moves: who to offload, trade for, sign, and plan around."""
+    needs = tables["team_needs"][tables["team_needs"]["abbr"] == team]
+    if needs.empty:
+        st.success("No spot is below the league's median team, so there are no needs to fill.")
+    else:
+        text = ", ".join(f"**{need['slot']}** ({need['gap']:+.1f} WAR vs the median team)"
+                         for _, need in needs.iterrows())
+        st.markdown(f"Biggest needs: {text}")
+    moves = tables["moves"][tables["moves"]["abbr"] == team].copy()
+    moves["salary"] = display.millions(moves["salary"])
+    money = {"Salary": number("$%.1fM"), "WAR": number("%.1f"), "Age": number("%d"), "Through": number("%d")}
+    layouts = {
+        future.OFFLOAD: ("Players to move on from", {"name": "Player", "slot": "Pos", "age": "Age", "war": "WAR",
+                                                     "salary": "Salary", "control": "Contract", "reason": "Why"}),
+        future.TRADE: ("Trade targets", {"slot": "Need", "name": "Player", "from_team": "Team", "age": "Age",
+                                         "war": "WAR", "salary": "Salary", "control": "Contract", "reason": "Why"}),
+        future.FREE_AGENT: ("Free agency targets", {"slot": "Need", "name": "Player", "from_team": "Now with",
+                                                    "age": "Age", "war": "WAR", "reason": "Why"}),
+        future.PROMOTE: ("Prospects to plan around", {"slot": "Need", "name": "Player", "from_team": "Level",
+                                                      "age": "Age", "reason": "Why"}),
+    }
+    for move, (title, columns) in layouts.items():
+        st.markdown(f"**{title}**")
+        group = moves[moves["move"] == move]
+        if group.empty:
+            st.caption("None suggested.")
+            continue
+        show_table(group[list(columns)].rename(columns=columns), column_config=money)
+    rules_row = tables["league_rules"].iloc[0]
+    st.caption(f"Suggestions come straight from the numbers: needs are the team's weakest spots compared with "
+               f"the league, and targets are ranked by WAR and value for money. A player can leave in free agency "
+               f"when his contract ends and he has {int(rules_row['fa_years'])}+ years of MLB service (this "
+               f"league's rule); with fewer, his team keeps control, with arbitration from "
+               f"{int(rules_row['arbitration_years'])} years.")
+
+
+def value_section(team, tables, config, colors):
+    """Salary against production: who is a bargain and who is overpaid."""
+    dollars = config["future"]["dollars_per_war"]
+    values = tables["player_value"]
+    st.caption(f"Value = WAR x ${dollars / 1e6:g}M (the market price of one win). Surplus = value - salary: "
+               "positive is a bargain, negative is an overpay.")
+    mine = values[values["abbr"] == team]
+    payroll, war, surplus = mine["salary"].sum(), mine["war"].sum(), mine["surplus"].sum()
+    first, second, third = st.columns(3)
+    first.metric("Payroll", f"${payroll / 1e6:.1f}M")
+    second.metric("Value produced", f"${war * dollars / 1e6:.1f}M")
+    third.metric("Surplus", display.signed_money(surplus / 1e6))
+    show(charts.value_scatter(values, team, dollars, colors), f"value_{team}")
+    whole_league = st.toggle("Show the whole league", key="value_league")
+    rows = values if whole_league else mine
+    table = pd.DataFrame({"Player": rows["name"], "Team": rows["abbr"], "Pos": rows["slot"], "Age": rows["age"],
+                          "WAR": rows["war"], "Salary": display.millions(rows["salary"]),
+                          "Value": display.millions(rows["value"]), "Surplus": display.millions(rows["surplus"]),
+                          "Contract": rows["control"]})
+    if not whole_league:
+        table = table.drop(columns="Team")
+    show_table(display.style_table(table, {"Age": "{:.0f}", "WAR": "{:.1f}", "Salary": "${:.1f}M",
+                                           "Value": "${:.1f}M", "Surplus": display.signed_money},
+                                   higher_better=["Surplus"]))
+
+
+def future_tab(team, tables, season, config, colors):
+    """Prospects, suggested moves and value for money."""
+    prospects_part, moves_part, value_part = st.tabs(["Prospects", "Suggested moves", "Contract value"])
+    with prospects_part:
+        prospects_section(team, tables, config)
+    with moves_part:
+        moves_section(team, tables, season)
+    with value_part:
+        value_section(team, tables, config, colors)
 
 
 # -------------------------------------------------------------------------- page
@@ -219,13 +451,14 @@ def main():
         tables = load_report(str(OUTPUT_DIR), season, metadata["generated_at"])
     except store.StoreError as error:
         st.error(str(error))
+        st.code("python code/project.py --season all", language="bash")
         st.stop()
 
     summary = tables["team_summary"].sort_values("w", ascending=False)
-    abbrs = summary["abbr"].tolist()
     names = dict(zip(summary["abbr"], summary["team"]))
+    abbrs = sorted(names, key=lambda abbr: names[abbr])       # alphabetical by team name is easiest to scan
     if st.session_state.get("team") not in abbrs:       # remembered between seasons while the team still exists
-        st.session_state["team"] = abbrs[0]
+        st.session_state["team"] = summary["abbr"].iloc[0]
     team = st.sidebar.selectbox("Team", abbrs, format_func=lambda abbr: f"{abbr} - {names[abbr]}", key="team")
     st.sidebar.caption(f"Report built {metadata['generated_at'][:10]} from {Path(str(metadata['source'])).name}.")
 
@@ -242,15 +475,17 @@ def main():
 
     colors = charts.palette(page_theme())
     config = metadata["config"]
-    tab_team, tab_concerns, tab_change, tab_league = st.tabs(["Team report", "Concerns", "Year over year", "League"])
-    with tab_team:
+    tabs = st.tabs(["Team report", "Concerns", "Year over year", "League", "The Future"])
+    with tabs[0]:
         team_tab(team, tables, season, colors)
-    with tab_concerns:
-        concerns_tab(team, tables, config, colors)
-    with tab_change:
-        change_tab(team, tables, season, colors)
-    with tab_league:
+    with tabs[1]:
+        concerns_tab(team, tables, season, config, colors)
+    with tabs[2]:
+        change_tab(team, tables, season, config, colors)
+    with tabs[3]:
         league_tab(team, tables, season, config, colors)
+    with tabs[4]:
+        future_tab(team, tables, season, config, colors)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Tests for code/config.py: defaults, overrides and validation of the settings."""
 import pytest
 
+import rules
 from config import DEFAULT_CONFIG_PATH, DEFAULTS, ConfigError, deep_merge, load_config
 
 
@@ -53,4 +54,32 @@ def test_unparseable_yaml_is_an_error(tmp_path):
     path = tmp_path / "rules.yaml"
     path.write_text("min_pa: [unclosed\n")
     with pytest.raises(ConfigError, match="Could not parse"):
+        load_config(path)
+
+
+# ------------------------------------------------------------ future and tiers
+def test_defaults_include_future_and_concern_levels():
+    config = load_config()
+    assert config["future"]["dollars_per_war"] == 10_000_000
+    assert set(config["concern_tiers"]) == set(rules.RULE_ORDER)
+
+
+def test_unknown_concern_level_is_rejected(tmp_path):
+    path = tmp_path / "rules.yaml"
+    path.write_text("concern_tiers:\n  Aging core: Urgent\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="concern_tiers"):
+        load_config(path)
+
+
+def test_future_settings_must_be_numbers(tmp_path):
+    path = tmp_path / "rules.yaml"
+    path.write_text("future:\n  prospect_min_potential: high\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="future.prospect_min_potential"):
+        load_config(path)
+
+
+def test_rotation_needs_at_least_one_starter(tmp_path):
+    path = tmp_path / "rules.yaml"
+    path.write_text("future:\n  rotation_size: 0\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="rotation_size"):
         load_config(path)

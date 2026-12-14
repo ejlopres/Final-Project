@@ -86,3 +86,21 @@ def test_writing_to_an_unwritable_place_is_a_store_error(tmp_path):
     blocker.write_text("not a folder")
     with pytest.raises(store.StoreError, match="Could not write"):
         store.save_tables(dummy_tables(), blocker, 2028)
+
+
+# ------------------------------------------------------------- concern levels
+def test_concern_levels_round_trip_and_merge(tmp_path):
+    store.season_folder(tmp_path, 2028).mkdir(parents=True)
+    assert store.load_tiers(tmp_path, 2028) == {}
+    first = store.concern_key("LA", "Expiring star", "Al Ace", "ends")
+    second = store.concern_key("SJ", "Weak position", "", "SS: 0.1 WAR")
+    store.save_tiers(tmp_path, 2028, {first: "Low"})
+    store.save_tiers(tmp_path, 2028, {second: "High"})
+    assert store.load_tiers(tmp_path, 2028) == {first: "Low", second: "High"}
+    store.save_tiers(tmp_path, 2028, {first: "Dismissed"})
+    assert store.load_tiers(tmp_path, 2028)[first] == "Dismissed"
+
+
+def test_saving_levels_to_a_missing_folder_raises_store_error(tmp_path):
+    with pytest.raises(store.StoreError):
+        store.save_tiers(tmp_path / "nope", 2028, {"a": "High"})

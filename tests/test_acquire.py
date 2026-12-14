@@ -112,5 +112,5 @@ def test_load_table_rejects_unknown_file_and_missing_file(tmp_path):
 
 def test_sample_league_is_valid_for_every_season(sample_dir):
     snapshots = gather_snapshots(sample_dir, sample_dir / "unused_archive")
-    assert list(snapshots) == [2026, 2027, 2028]
-    assert [detect_season(folder) for folder in snapshots.values()] == [2026, 2027, 2028]
+    assert list(snapshots) == [2026, 2027, 2028, 2029, 2030]
+    assert [detect_season(folder) for folder in snapshots.values()] == [2026, 2027, 2028, 2029, 2030]

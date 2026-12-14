@@ -117,7 +117,8 @@ def test_pitcher_stints_are_merged():
 # ------------------------------------------------------------------- players
 def raw_players(**overrides):
     row = {"player_id": 7, "team_id": 2, "league_id": 200, "position": 6, "role": 0, "first_name": " Ann ",
-           "last_name": "Lee", "age": 27, "date_of_birth": "2001-3-9"}
+           "last_name": "Lee", "age": 27, "date_of_birth": "2001-3-9", "organization_id": 2, "free_agent": 0,
+           "retired": 0}
     row.update(overrides)
     return pd.DataFrame([row])
 
@@ -203,8 +204,9 @@ def sample_2028():
              "players_contract.csv"]}
 
 
-def test_sample_has_eight_major_league_teams(sample_2028):
-    assert len(clean.clean_teams(sample_2028["teams.csv"])) == 8
+def test_sample_has_thirty_major_league_teams(sample_2028):
+    teams = clean.clean_teams(sample_2028["teams.csv"])
+    assert len(teams) == 30 and teams["abbr"].is_unique
 
 
 def test_sample_batting_has_one_row_per_player_season(sample_2028):
@@ -217,9 +219,9 @@ def test_sample_best_2028_hitter_matches_the_step_2_experiment(sample_2028):
     batting = clean.clean_batting(sample_2028["players_career_batting_stats.csv"])
     qualified = batting[(batting["year"] == 2028) & (batting["pa"] >= 200)]
     best = qualified.sort_values("war", ascending=False).iloc[0]
-    assert best["player_id"] == 206                    # Manny Leyva
-    assert best["war"] == pytest.approx(9.19, abs=0.01)
-    assert best["ops"] == pytest.approx(1.060, abs=0.001)
+    assert best["player_id"] == 2665
+    assert best["war"] == pytest.approx(8.46, abs=0.01)
+    assert best["ops"] == pytest.approx(0.928, abs=0.001)
 
 
 def test_sample_pitching_has_sensible_values(sample_2028):
@@ -239,3 +241,68 @@ def test_every_sample_player_has_a_name_and_birth_date(sample_2028):
     players = clean.clean_players(sample_2028["players.csv"])
     assert (players["name"].str.len() > 0).all()
     assert players["birth_date"].notna().all()
+
+
+# ------------------------------------------------------- salaries, potential, levels
+def raw_contract(**overrides):
+    row = {"player_id": 1, "team_id": 1, "is_major": 1, "season_year": 2026, "years": 4,
+           **{f"salary{index}": 0 for index in range(15)}}
+    row.update({"salary0": 7_000_000, "salary1": 7_500_000, "salary2": 8_000_000, "salary3": 8_500_000})
+    row.update(overrides)
+    return pd.DataFrame([row])
+
+
+def test_salary_is_the_column_for_the_requested_season():
+    salaries = clean.clean_salaries(raw_contract(), 2028)
+    assert salaries.loc[0, "salary"] == 8_000_000 and salaries.loc[0, "last_year"] == 2029
+
+
+def test_no_salary_for_a_season_the_contract_does_not_cover():
+    assert clean.clean_salaries(raw_contract(), 2030).empty
+    assert clean.clean_salaries(raw_contract(season_year=2029), 2028).empty
+
+
+def raw_fielding(**overrides):
+    row = {"player_id": 1, "year": 2028, "team_id": 1, "level_id": 1, "split_id": 0, "position": 6, "g": 100,
+           "gs": 90, "ip": 800.0}
+    row.update(overrides)
+    return row
+
+
+def test_fielding_keeps_major_league_hitters_and_sums_stints():
+    raw = pd.DataFrame([raw_fielding(g=60, gs=50, ip=400.0), raw_fielding(g=40, gs=40, ip=350.0),
+                        raw_fielding(position=1), raw_fielding(level_id=3, player_id=2)])
+    fielding = clean.clean_fielding(raw)
+    assert len(fielding) == 1                      # the pitcher (position 1) and the minor leaguer are gone
+    row = fielding.iloc[0]
+    assert (row["g"], row["gs"], row["ip"], row["pos_label"]) == (100, 90, 750.0, "SS")
+
+
+def test_service_value_and_league_rules_are_read_straight():
+    service = clean.clean_service(pd.DataFrame({"player_id": [1, 1, 2], "mlb_service_years": [6, 6, 2]}))
+    assert list(service["player_id"]) == [1, 2] and list(service["mlb_service_years"]) == [6, 2]
+    value = clean.clean_value(pd.DataFrame({"player_id": [1, 2], "oa_rating": [5, 3], "pot_rating": [7, 4]}))
+    assert value.loc[0, "pot_rating"] == 7
+    leagues = pd.DataFrame({"league_id": [200, 201], "rules_fa_minimum_years": [6, 3],
+                            "rules_salary_arbitration_minimum_years": [3, 1], "rules_schedule_games_per_team": [162, 140],
+                            "rules_minimum_salary": [780000, 1]})
+    assert clean.clean_league_rules(leagues, 200) == {"fa_years": 6, "arbitration_years": 3, "games": 162,
+                                                      "minimum_salary": 780000}
+    with pytest.raises(ValueError):
+        clean.clean_league_rules(leagues, 999)
+
+
+def test_pitchers_get_an_sp_or_rp_slot():
+    players = pd.concat([raw_players(position=1, role=11), raw_players(player_id=8, position=1, role=13),
+                         raw_players(player_id=9)], ignore_index=True)
+    assert list(clean.clean_players(players)["slot"]) == ["SP", "RP", "SS"]
+
+
+def test_team_levels_drop_all_star_teams(sample_2028):
+    levels = clean.team_levels(sample_2028["teams.csv"])
+    assert set(levels["level"]) == {1, 2, 3, 4, 5, 6} and len(levels) == 180
+
+
+def test_sample_salaries_have_one_row_per_player(sample_2028):
+    salaries = clean.clean_salaries(sample_2028["players_contract.csv"], 2028)
+    assert salaries["player_id"].is_unique and (salaries["salary"] >= 0).all()

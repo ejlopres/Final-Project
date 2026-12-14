@@ -125,18 +125,29 @@ def pitching_gap(roles, teams, config, season):
 
 
 # ------------------------------------------------------------------ rule 6
-def expiring_star(performers, contracts, config, season):
-    """One of a team's best players whose contract runs out soon."""
+def expiring_star(performers, contracts, config, season, service=None, fa_years=None):
+    """One of a team's best players whose contract runs out soon and who can actually leave.
+
+    When service time is given, a player only counts if he has at least `fa_years` of major
+    league service, which is when the league lets him become a free agent. Everyone else
+    can be re-signed or taken to arbitration, so losing him is not the same risk.
+    """
     rule = config["expiring_star"]
     frame = transform.attach_contracts(performers, contracts)
     last_year_allowed = season + rule["years"] - 1
     stars = frame[(frame["team_rank"] <= rule["top_n"]) & (frame["war"] >= rule["min_war"])
                   & (frame["last_year"] <= last_year_allowed)]
+    if service is not None and fa_years is not None:
+        stars = stars.merge(service, on="player_id", how="left")
+        stars = stars[stars["mlb_service_years"] >= fa_years]
     if stars.empty:
         return empty_flags()
-    detail = stars.apply(lambda row: f"{row['war']:.1f} WAR (No. {row['team_rank']} on the team), contract ends "
-                                     f"after {int(row['last_year'])}", axis=1)
-    return _finish(stars, season, EXPIRING_STAR, detail)
+    ends = stars["last_year"].astype(int)
+    detail = [f"{row.war:.1f} WAR (No. {row.team_rank} on the team), contract ends after {end}"
+              + (f", {int(row.mlb_service_years)} years of service so he can become a free agent"
+                 if "mlb_service_years" in stars.columns else "")
+              for row, end in zip(stars.itertuples(), ends)]
+    return _finish(stars, season, EXPIRING_STAR, pd.Series(detail, index=stars.index))
 
 
 # --------------------------------------------------------------------- all
@@ -144,7 +155,9 @@ def run_all(tables, config, season):
     """Run all six rules and return every flag in one table.
 
     `tables` is a dict with: performers, yoy, rating_changes, position_war, pitching_roles,
-    contracts and teams (see transform.py for how each is built).
+    contracts and teams (see transform.py for how each is built). It may also have `service`
+    (major league service years) and `fa_years` (years needed for free agency); with them the
+    expiring-star rule only flags players who can really leave.
     """
     results = [
         aging_core(tables["performers"], config, season),
@@ -152,7 +165,8 @@ def run_all(tables, config, season):
         rating_decline(tables["rating_changes"], tables["performers"], config, season),
         weak_position(tables["position_war"], tables["teams"], config, season),
         pitching_gap(tables["pitching_roles"], tables["teams"], config, season),
-        expiring_star(tables["performers"], tables["contracts"], config, season),
+        expiring_star(tables["performers"], tables["contracts"], config, season, tables.get("service"),
+                      tables.get("fa_years")),
     ]
     results = [flags for flags in results if not flags.empty]
     if not results:

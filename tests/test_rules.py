@@ -184,6 +184,15 @@ def test_expiring_star_flags_a_top_player_whose_deal_ends_this_season():
     assert flags.loc[0, "detail"] == "6.0 WAR (No. 1 on the team), contract ends after 2028"
 
 
+def test_expiring_star_needs_the_service_time_to_actually_leave():
+    perf = performers([(1, "Vet", 1, "hitter", 30, 6.0, 1), (2, "Young", 1, "hitter", 24, 5.0, 2)])
+    service = pd.DataFrame({"player_id": [1, 2], "mlb_service_years": [8, 2]})
+    deals = contracts([(1, SEASON), (2, SEASON)])
+    flags = rules.expiring_star(perf, deals, make_config(), SEASON, service=service, fa_years=6)
+    assert flags["name"].tolist() == ["Vet"]          # the 2-year player's team still controls him
+    assert "8 years of service" in flags.loc[0, "detail"]
+
+
 def test_expiring_star_ignores_longer_contracts_unless_the_window_is_widened():
     perf = performers([(1, "Star", 1, "hitter", 27, 6.0, 1)])
     assert rules.expiring_star(perf, contracts([(1, SEASON + 1)]), make_config(), SEASON).empty
@@ -239,7 +248,8 @@ def sample_flags():
     batting = clean.clean_batting(load_table(latest, "players_career_batting_stats.csv"))
     pitching = clean.clean_pitching(load_table(latest, "players_career_pitching_stats.csv"),
                                     config["pitching_gap"]["starter_share"])
-    seasons = transform.build_player_seasons(batting, pitching, players, teams, config)
+    fielding = clean.clean_fielding(load_table(latest, "players_career_fielding_stats.csv"))
+    seasons = transform.build_player_seasons(batting, pitching, players, teams, config, fielding)
     hitter_ratings = {s: clean.clean_hitter_ratings(load_table(f, "players_batting.csv"),
                                                     config["rating_decline"]["hitter_ratings"])
                       for s, f in snapshots.items()}
@@ -253,7 +263,8 @@ def sample_flags():
         "position_war": transform.team_position_war(seasons, teams, season),
         "pitching_roles": transform.pitching_by_role(pitching, teams, season),
         "contracts": clean.clean_contracts(load_table(latest, "players_contract.csv")),
-        "teams": teams,
+        "teams": teams, "service": clean.clean_service(load_table(latest, "players_roster_status.csv")),
+        "fa_years": clean.clean_league_rules(load_table(latest, "leagues.csv"), int(teams["league_id"].iloc[0]))["fa_years"],
     }
     return rules.run_all(tables, config, season)
 
@@ -262,12 +273,13 @@ def test_default_settings_give_a_short_report_on_the_sample_league(sample_flags)
     # These counts document the tuned defaults in config/rules.yaml. If you change a default,
     # update the numbers here on purpose.
     counts = sample_flags["rule"].value_counts().to_dict()
-    assert counts == {rules.RATING_DECLINE: 22, rules.PRODUCTION_DROP: 19, rules.EXPIRING_STAR: 14,
-                      rules.WEAK_POSITION: 14, rules.AGING_CORE: 5, rules.PITCHING_GAP: 3}
-    assert sample_flags.groupby("abbr").size().max() <= 13
+    assert counts == {rules.RATING_DECLINE: 123, rules.PRODUCTION_DROP: 98, rules.WEAK_POSITION: 72,
+                      rules.AGING_CORE: 12, rules.PITCHING_GAP: 7, rules.EXPIRING_STAR: 5}
+    per_team = sample_flags.groupby("abbr").size()
+    assert per_team.max() <= 18 and len(per_team) == 30
 
 
-def test_sample_la_flags_are_its_expiring_stars_and_one_rating_decline(sample_flags):
-    la = sample_flags[sample_flags["abbr"] == "LA"]
-    assert la["rule"].value_counts().to_dict() == {rules.EXPIRING_STAR: 4, rules.RATING_DECLINE: 1}
-    assert "Manny Leyva" in la["name"].values
+def test_sample_expiring_stars_all_have_enough_service_to_leave(sample_flags):
+    stars = sample_flags[sample_flags["rule"] == rules.EXPIRING_STAR]
+    assert len(stars) == 5
+    assert stars["detail"].str.contains("years of service so he can become a free agent").all()

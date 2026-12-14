@@ -1,23 +1,195 @@
-team_id,name,abbr,nickname,logo_file_name,city_id,park_id,league_id,sub_league_id,division_id,nation_id,parent_team_id,level,prevent_any_moves,human_team,human_id,gender,background_color_id,text_color_id,ballcaps_main_color_id,ballcaps_visor_color_id,jersey_main_color_id,jersey_away_color_id,jersey_secondary_color_id,jersey_pin_stripes_color_id,allstar_team,historical_id
-1,"Los Angeles","LA","Condors","los_angeles_condors.png",41955,1,200,0,1,206,0,1,0,0,0,0,"#732B90","#939598","#732B90","#939598","#FFFFFF","#AAAAAA","#732B90","#732B90",0,""
-2,"San Jose","SJ","Glory","san_jose_glory.png",70210,2,200,0,1,206,0,1,0,0,0,0,"#E41E2D","#233F94","#E41E2D","#233F94","#FFFFFF","#AAAAAA","#E41E2D","#E41E2D",0,""
-3,"San Diego","SD","Raiders","san_diego_raiders.png",69896,3,200,0,0,206,0,1,0,0,0,0,"#CC202A","#091F40","#CC202A","#091F40","#FFFFFF","#AAAAAA","#CC202A","#CC202A",0,""
-4,"Dallas","DAL","Defenders","dallas_defenders.png",21777,4,200,0,0,206,0,1,0,0,0,0,"#00528D","#BE1E2D","#00528D","#BE1E2D","#FFFFFF","#AAAAAA","#00528D","#00528D",0,""
-5,"Phoenix","PHO","Thunder","phoenix_thunder.png",58739,5,200,1,1,206,0,1,0,0,0,0,"#E41E2D","#D8C18D","#E41E2D","#D8C18D","#FFFFFF","#AAAAAA","#E41E2D","#E41E2D",0,""
-6,"Brooklyn","BRO","Hurricanes","brooklyn_hurricanes.png",12985,6,200,1,0,206,0,1,0,0,0,0,"#0071BC","#FCB713","#0071BC","#FCB713","#FFFFFF","#AAAAAA","#0071BC","#0071BC",0,""
-7,"Chicago","CHI","Ghosts","chicago_ghosts.png",13181,7,200,1,0,206,0,1,0,0,0,0,"#000000","#E6E6E6","#000000","#E6E6E6","#FFFFFF","#AAAAAA","#000000","#000000",0,""
-8,"San Antonio","SA","Angels","san_antonio_angels.png",69776,8,200,1,1,206,0,1,0,0,0,0,"#2E3192","#FFCC46","#2E3192","#FFCC46","#FFFFFF","#AAAAAA","#2E3192","#2E3192",0,""
-9,"Columbus","COL","Blasters","",14625,9,201,0,0,206,6,2,0,0,0,0,"#FCB713","#EF4923","#FCB713","#EF4923","#FFFFFF","#AAAAAA","#FCB713","#FCB713",0,""
-10,"Madison","MAD","A's","",46552,10,201,0,1,206,1,2,0,0,0,0,"#ED1C24","#FFCC46","#ED1C24","#FFCC46","#FFFFFF","#AAAAAA","#ED1C24","#ED1C24",0,""
-11,"Washington","WAS","Werewolves","",87845,11,201,0,0,206,3,2,0,0,0,0,"#203468","#A1A9AD","#203468","#A1A9AD","#FFFFFF","#AAAAAA","#203468","#203468",0,""
-12,"Fremont","FRE","Dinos","",24811,12,201,0,1,206,5,2,0,0,0,0,"#006838","#DFBB02","#006838","#DFBB02","#FFFFFF","#AAAAAA","#006838","#006838",0,""
-13,"Jacksonville","JAC","Lumberjacks","",34776,13,201,1,0,206,2,2,0,0,0,0,"#CC202A","#203468","#CC202A","#203468","#FFFFFF","#AAAAAA","#CC202A","#CC202A",0,""
-14,"Riverside","RIV","Condors","",66644,14,201,1,1,206,7,2,0,0,0,0,"#732B90","#939598","#732B90","#939598","#FFFFFF","#AAAAAA","#732B90","#732B90",0,""
-15,"Chemung","CHE","Drifters","",125621,15,201,1,1,206,8,2,0,0,0,0,"#DFBB02","#00528D","#DFBB02","#00528D","#FFFFFF","#AAAAAA","#DFBB02","#DFBB02",0,""
-16,"Atlanta","ATL","Storm","",4704,16,201,1,0,206,4,2,0,0,0,0,"#5C0E67","#FCB713","#5C0E67","#FCB713","#FFFFFF","#AAAAAA","#5C0E67","#5C0E67",0,""
-17,"Sub League 1","SL1","All-Stars","",0,1,200,0,0,0,0,1,0,0,0,0,"#9B0101","#000000","#9B0101","#000000","#FFFFFF","#AAAAAA","#000000","#000000",1,""
-18,"Sub League 2","SL2","All-Stars","",0,8,200,1,0,0,0,1,0,0,0,0,"#1E1E9E","#FFFFFF","#1E1E9E","#FFFFFF","#FFFFFF","#AAAAAA","#FFFFFF","#FFFFFF",1,""
-19,"Sub League 1","SL1","Future Stars","",0,1,200,0,0,0,0,1,0,0,0,0,"#9B0101","#000000","#9B0101","#000000","#FFFFFF","#AAAAAA","#000000","#000000",1,""
-20,"Sub League 2","SL2","Future Stars","",0,8,200,1,0,0,0,1,0,0,0,0,"#1E1E9E","#FFFFFF","#1E1E9E","#FFFFFF","#FFFFFF","#AAAAAA","#FFFFFF","#FFFFFF",1,""
-21,"Sub League 1","SL1","All-Stars","",0,9,201,0,0,0,0,2,0,0,0,0,"#9B0101","#000000","#9B0101","#000000","#FFFFFF","#AAAAAA","#000000","#000000",1,""
-22,"Sub League 2","SL2","All-Stars","",0,14,201,1,0,0,0,2,0,0,0,0,"#1E1E9E","#FFFFFF","#1E1E9E","#FFFFFF","#FFFFFF","#AAAAAA","#FFFFFF","#FFFFFF",1,""
+team_id,name,abbr,nickname,league_id,sub_league_id,division_id,level,allstar_team
+1,Chicago,CHI,Clippers,200,0,0,1,0
+2,Baltimore,BAL,Tornado,200,0,0,1,0
+3,Honolulu,HON,Wild Horses,200,0,2,1,0
+4,Oklahoma City,OC,Orange Sox,200,0,1,1,0
+5,Brooklyn,BRO,Express,200,0,0,1,0
+6,Oakland,OAK,Pilgrims,200,0,2,1,0
+7,Fort Worth,FW,Berserkers,200,0,0,1,0
+8,Seattle,SEA,Big Stick,200,0,2,1,0
+9,Detroit,DET,Daredevils,200,0,0,1,0
+10,San Jose,SJ,Screaming Eagles,200,0,2,1,0
+11,San Diego,SD,Boomers,200,0,1,1,0
+12,Portland,POR,Parrots,200,0,2,1,0
+13,North Las Vegas,NL,Celtics,200,0,1,1,0
+14,Austin,AUS,Marshals,200,0,1,1,0
+15,Phoenix,PHO,Sunchasers,200,0,1,1,0
+16,Philadelphia,PHI,Mercenaries,200,1,0,1,0
+17,Memphis,MEM,Mountain Cats,200,1,1,1,0
+18,San Antonio,SA,Robins,200,1,2,1,0
+19,Charlotte,CHA,Herons,200,1,0,1,0
+20,Jacksonville,JAC,Spitfires,200,1,1,1,0
+21,Washington,WAS,Red Wings,200,1,0,1,0
+22,San Francisco,SF,Bucs,200,1,2,1,0
+23,Wichita,WIC,Shamrocks,200,1,2,1,0
+24,Long Beach,LB,Triplets,200,1,2,1,0
+25,Columbus,COL,Killer Whales,200,1,1,1,0
+26,Virginia Beach,VB,Blue Wings,200,1,0,1,0
+27,Nashville,NAS,Ravens,200,1,1,1,0
+28,Tucson,TUC,Keystones,200,1,2,1,0
+29,Boston,BOS,Acorns,200,1,0,1,0
+30,Atlanta,ATL,Red Devils,200,1,1,1,0
+31,Dayton,DAY,Pioneers,201,0,0,2,0
+32,Hanson,HAN,Lords,201,0,1,2,0
+33,Newport,NEW,Motors,201,0,2,2,0
+34,Overland Park,OP,Fire Fighters,201,0,2,2,0
+35,Fort Lauderdale,FL,Red Barons,201,0,0,2,0
+36,"Smithville, Bullitt County",SB,Browns,201,0,1,2,0
+37,Huntington Beach,HB,Astronauts,201,0,2,2,0
+38,Covington,COV,Golden Grizzlies,201,0,1,2,0
+39,Columbus,COL,Gladiators,201,0,0,2,0
+40,Fremont,FRE,Night Train,201,0,2,2,0
+41,Arlington,ARL,Gunners,201,0,0,2,0
+42,Gings,GIN,Devil Rays,201,0,1,2,0
+43,Hubertville,HUB,Alligators,201,0,1,2,0
+44,North Hempstead,NH,Kings,201,0,0,2,0
+45,Santa Ana,SA,Diplomats,201,0,2,2,0
+46,Hialeah,HIA,Phoenix,201,1,0,2,0
+47,Somersville,SOM,Buccaneers,201,1,0,2,0
+48,Chula Vista,CV,Spurs,201,1,2,2,0
+49,Dupont,DUP,Hawks,201,1,1,2,0
+50,Anaheim,ANA,Nuggets,201,1,2,2,0
+51,Dawson,DAW,Longhorns,201,1,1,2,0
+52,North Apollo,NA,Cavalry,201,1,0,2,0
+53,Ontario,ONT,Rapids,201,1,2,2,0
+54,Henderson,HEN,Red Wings,201,1,1,2,0
+55,St. Petersburg,SP,Commandos,201,1,0,2,0
+56,Newport News,NN,Diamond Kings,201,1,0,2,0
+57,Chandler,CHA,Gaels,201,1,1,2,0
+58,Oxnard,OXN,Marlins,201,1,2,2,0
+59,Boonesboro,BOO,Corsairs,201,1,1,2,0
+60,Boise,BOI,Oaks,201,1,2,2,0
+61,St. Paul,SP,Green Knights,202,0,1,3,0
+62,Spokane,SPO,Mighty Mites,202,0,2,3,0
+63,Garland,GAR,Reds,202,0,1,3,0
+64,Plano,PLA,Slammers,202,0,2,3,0
+65,Horn Hill,HH,Sundevils,202,0,0,3,0
+66,Aurora,AUR,Red Claws,202,0,1,3,0
+67,Glendale,GLE,Prairie Dogs,202,0,2,3,0
+68,Lubbock,LUB,Red Barons,202,0,2,3,0
+69,Greensboro,GRE,Seminoles,202,0,0,3,0
+70,Colorado Springs,CS,Copper Kings,202,0,2,3,0
+71,Forrest Hills,FH,Jungle Cats,202,0,0,3,0
+72,Shreveport,SHR,Tigercats,202,0,1,3,0
+73,Jersey City,JC,River Sharks,202,0,0,3,0
+74,Owentown,OWE,Shockers,202,0,1,3,0
+75,"Glendale, Daviess County",GD,Oaks,202,0,0,3,0
+76,Palmyra,PAL,Bay Sox,202,1,1,3,0
+77,Hayesville,HAY,Bruins,202,1,1,3,0
+78,New Castle,NC,Dawgs,202,1,1,3,0
+79,Dougherty,DOU,Cyclones,202,1,1,3,0
+80,Tampa,TAM,Attack,202,1,0,3,0
+81,Rochester,ROC,Lions,202,1,0,3,0
+82,Tacoma,TAC,Bayhawks,202,1,2,3,0
+83,Des Moines,DM,Friars,202,1,2,3,0
+84,Powhattan,POW,Mean Green,202,1,0,3,0
+85,Akron,AKR,White Knights,202,1,0,3,0
+86,San Bernardino,SB,Swashbucklers,202,1,2,3,0
+87,Miami,MIA,Silver Wolves,202,1,0,3,0
+88,Berenda,BER,Alpines,202,1,2,3,0
+89,Knoxville,KNO,Abbots,202,1,1,3,0
+90,Redwood City,RC,Tasmanian Devils,202,1,2,3,0
+91,Jackson,JAC,Fighters,203,0,2,4,0
+92,Spring Valley,SV,Princes,203,0,1,4,0
+93,Madison,MAD,Tartans,203,0,0,4,0
+94,Brownsville,BRO,Polar Bears,203,0,2,4,0
+95,Arlington,ARL,Blasters,203,0,2,4,0
+96,Fontana,FON,Tiger Sharks,203,0,2,4,0
+97,Buffalo,BUF,Trojans,203,0,0,4,0
+98,Durham,DUR,Killer Whales,203,0,1,4,0
+99,Anchorage,ANC,Mighty Mites,203,0,0,4,0
+100,Colfax,COL,Phantoms,203,0,1,4,0
+101,Grand Rapids,GR,Volcanoes,203,0,0,4,0
+102,Oneida,ONE,Whitehawks,203,0,0,4,0
+103,Rancho Cucamonga,RC,Sunbirds,203,0,1,4,0
+104,Sunrise Manor,SM,Admirals,203,0,1,4,0
+105,Gilbert,GIL,Penguins,203,0,2,4,0
+106,Naranja,NAR,Hustlers,203,1,2,4,0
+107,Orlando,ORL,Silverbacks,203,1,2,4,0
+108,Laredo,LAR,Quakers,203,1,2,4,0
+109,Penfield,PEN,Fusion,203,1,0,4,0
+110,Louisville,LOU,Quakes,203,1,1,4,0
+111,Modesto,MOD,Copperheads,203,1,1,4,0
+112,Stockton,STO,Pump Jacks,203,1,1,4,0
+113,Hankamer,HAN,Chippers,203,1,2,4,0
+114,Reno,REN,Players,203,1,0,4,0
+115,Bakersfield,BAK,War Dogs,203,1,2,4,0
+116,Rodney,ROD,Jungle Cats,203,1,0,4,0
+117,Vinnie,VIN,Salmon Kings,203,1,1,4,0
+118,Jamaica,JAM,Cyclones,203,1,0,4,0
+119,Anderson,AND,Steelhawks,203,1,0,4,0
+120,Richmond,RIC,Superstars,203,1,1,4,0
+121,Cypress,CYP,Orioles,204,0,1,5,0
+122,Winston-Salem,WIN,Capitals,204,0,0,5,0
+123,Amarillo,AMA,Mighty Mites,204,0,2,5,0
+124,Baton Rouge,BR,River Sharks,204,0,1,5,0
+125,Monroe,MON,Archers,204,0,1,5,0
+126,Plainview,PLA,Sun Cats,204,0,1,5,0
+127,Tulsa,TUL,Tarpons,204,0,2,5,0
+128,Worcester,WOR,Thunder Bats,204,0,0,5,0
+129,Garden Grove,GG,Tartans,204,0,2,5,0
+130,Gray Horse,GH,Chameleons,204,0,2,5,0
+131,Riverside,RIV,Makos,204,0,2,5,0
+132,Wallingford,WAL,A's,204,0,1,5,0
+133,Barberton,BAR,Wheat Kings,204,0,0,5,0
+134,Pittsburgh,PIT,Snappers,204,0,0,5,0
+135,Blairsville,BLA,Thieves,204,0,0,5,0
+136,Augusta,AUG,Seminoles,204,1,0,5,0
+137,Kenton,KEN,Samurai,204,1,0,5,0
+138,Yonkers,YON,Devils,204,1,0,5,0
+139,Lincoln,LIN,Cats,204,1,2,5,0
+140,Huntsville,HUN,Alliance,204,1,1,5,0
+141,Richardsville,RIC,Golden Hawks,204,1,0,5,0
+142,Scottsdale,SCO,Catbirds,204,1,2,5,0
+143,St. Louis,SL,Beach Bums,204,1,1,5,0
+144,Fort Wayne,FW,Owls,204,1,0,5,0
+145,Millwood,MIL,Saxons,204,1,1,5,0
+146,Taberville,TAB,Lone Stars,204,1,2,5,0
+147,Minneapolis,MIN,Dingos,204,1,2,5,0
+148,Sauk City,SC,Texans,204,1,1,5,0
+149,Fleener,FLE,Ironmen,204,1,1,5,0
+150,Ashwood,ASH,Seals,204,1,2,5,0
+151,Rock Falls,RF,Scots,205,0,1,6,0
+152,Little Rock,LR,Iron Horses,205,0,1,6,0
+153,Chesapeake,CHE,Sky Sox,205,0,0,6,0
+154,New Hampden,NH,Rockies,205,0,0,6,0
+155,Durham,DUR,Volcanoes,205,0,1,6,0
+156,Norfolk,NOR,Bashers,205,0,0,6,0
+157,Toledo,TOL,Buffaloes,205,0,0,6,0
+158,Irving,IRV,Pride,205,0,2,6,0
+159,Corpus Christi,CC,Veterans,205,0,2,6,0
+160,McMahan,MCM,Villains,205,0,2,6,0
+161,Santa Clarita,SC,Oceanics,205,0,2,6,0
+162,Saratoga,SAR,Minutemen,205,0,2,6,0
+163,New Ellett,NE,War Eagles,205,0,0,6,0
+164,Avonburg,AVO,Mastadons,205,0,1,6,0
+165,Birmingham,BIR,Volunteers,205,0,1,6,0
+166,Burgin,BUR,Storm,205,1,0,6,0
+167,Stavetown,STA,Lynx,205,1,1,6,0
+168,Colonial Beach,CB,Spartans,205,1,0,6,0
+169,Ninemile,NIN,Sky Chiefs,205,1,0,6,0
+170,Moreno Valley,MV,Threshers,205,1,2,6,0
+171,"Munger, DuPage County",MD,Judges,205,1,1,6,0
+172,Munnsville,MUN,Waveriders,205,1,0,6,0
+173,"Mesquite, Starr County",MS,Spinners,205,1,2,6,0
+174,Oceanside,OCE,Night Train,205,1,2,6,0
+175,Campton Hills,CH,Anchors,205,1,1,6,0
+176,Paradise,PAR,Polecats,205,1,2,6,0
+177,Dundee,DUN,Orange Kings,205,1,1,6,0
+178,Lexington,LEX,Wolverines,205,1,0,6,0
+179,West Jefferson,WJ,Millers,205,1,1,6,0
+180,Shive,SHI,Dust Devils,205,1,2,6,0
+181,Sub League 1,SL1,All-Stars,200,0,0,1,1
+182,Sub League 2,SL2,All-Stars,200,1,0,1,1
+183,Sub League 1,SL1,Future Stars,200,0,0,1,1
+184,Sub League 2,SL2,Future Stars,200,1,0,1,1
+185,Sub League 1,SL1,All-Stars,201,0,0,2,1
+186,Sub League 2,SL2,All-Stars,201,1,0,2,1
+187,Sub League 1,SL1,All-Stars,202,0,0,3,1
+188,Sub League 2,SL2,All-Stars,202,1,0,3,1
+189,Sub League 1,SL1,All-Stars,203,0,0,4,1
+190,Sub League 2,SL2,All-Stars,203,1,0,4,1
+191,Sub League 1,SL1,All-Stars,204,0,0,5,1
+192,Sub League 2,SL2,All-Stars,204,1,0,5,1
+193,Sub League 1,SL1,All-Stars,205,0,0,6,1
+194,Sub League 2,SL2,All-Stars,205,1,0,6,1

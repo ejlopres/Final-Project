@@ -16,8 +16,10 @@ logger = logging.getLogger(__name__)
 
 SEASON_DIR = re.compile(r"^season_(\d{4})$")
 METADATA_FILE = "metadata.json"
+TIERS_FILE = "concern_tiers.csv"   # the concern levels the user set in the dashboard
 TABLE_NAMES = ["team_summary", "top_performers", "year_over_year", "rating_changes", "position_war",
-               "pitching_roles", "flags", "player_seasons"]
+               "pitching_roles", "flags", "player_seasons", "depth_chart", "roster_change", "player_value",
+               "prospects", "team_needs", "moves", "league_rules"]
 
 
 class StoreError(Exception):
@@ -91,3 +93,36 @@ def load_metadata(out_dir, season):
         return json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError) as error:
         raise StoreError(f"Could not read {path}: {error}") from error
+
+
+def concern_key(abbr, rule, name, detail):
+    """A stable id for one flag, used to remember the concern level the user gave it."""
+    return f"{abbr}|{rule}|{name}|{detail}"
+
+
+def load_tiers(out_dir, season):
+    """The concern levels the user saved for a season, as {flag key: level}. Empty if none yet."""
+    path = season_folder(out_dir, season) / TIERS_FILE
+    if not path.is_file():
+        return {}
+    try:
+        saved = pd.read_csv(path, dtype=str).dropna()
+    except (OSError, ValueError, pd.errors.EmptyDataError):
+        logger.warning("Could not read %s; starting from the default concern levels", path)
+        return {}
+    return dict(zip(saved["key"], saved["tier"]))
+
+
+def save_tiers(out_dir, season, tiers):
+    """Save {flag key: level} for a season, keeping levels already saved for other flags.
+
+    The file sits next to the report, so re-running the pipeline keeps it (a flag whose
+    wording changes simply goes back to its default level).
+    """
+    merged = {**load_tiers(out_dir, season), **tiers}
+    path = season_folder(out_dir, season) / TIERS_FILE
+    try:
+        pd.DataFrame({"key": list(merged), "tier": list(merged.values())}).to_csv(path, index=False)
+    except OSError as error:
+        raise StoreError(f"Could not save concern levels to {path}: {error}") from error
+    return path

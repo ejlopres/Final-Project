@@ -17,22 +17,34 @@ from config import HITTER_RATINGS, PITCHER_RATINGS
 logger = logging.getLogger(__name__)
 
 SEASON_DIR = re.compile(r"^season_(\d{4})$")
+CONTRACT_YEARS = 15   # OOTP stores a contract's salaries in columns salary0 ... salary14
 
 # The files the pipeline needs, and the columns it reads from each one.
 REQUIRED_COLUMNS = {
     "players.csv": ["player_id", "team_id", "league_id", "position", "role", "first_name", "last_name", "age",
-                    "date_of_birth"],
+                    "date_of_birth", "organization_id", "free_agent", "retired"],
     "teams.csv": ["team_id", "name", "abbr", "nickname", "league_id", "sub_league_id", "division_id", "level",
                   "allstar_team"],
     "players_career_batting_stats.csv": ["player_id", "year", "team_id", "level_id", "split_id", "g", "pa", "ab",
                                          "h", "d", "t", "hr", "bb", "hp", "sf", "war"],
     "players_career_pitching_stats.csv": ["player_id", "year", "team_id", "level_id", "split_id", "outs", "er", "g",
                                           "gs", "s", "war"],
+    # Games played at each fielding position, so we know where every hitter actually played.
+    "players_career_fielding_stats.csv": ["player_id", "year", "team_id", "level_id", "split_id", "position", "g",
+                                          "gs", "ip"],
     "players_batting.csv": ["player_id"] + [f"batting_ratings_overall_{name}" for name in HITTER_RATINGS],
     "players_pitching.csv": ["player_id"] + [f"pitching_ratings_overall_{name}" for name in PITCHER_RATINGS],
-    "players_contract.csv": ["player_id", "team_id", "is_major", "season_year", "years"],
+    # OOTP's own overall ("oa_rating") and potential ("pot_rating") scores, on the 1-10 scale.
+    "players_value.csv": ["player_id", "oa_rating", "pot_rating"],
+    "players_contract.csv": (["player_id", "team_id", "is_major", "season_year", "years"]
+                             + [f"salary{index}" for index in range(CONTRACT_YEARS)]),
+    # Major league service time, which decides when a player can leave in free agency.
+    "players_roster_status.csv": ["player_id", "mlb_service_years"],
     "team_history_record.csv": ["team_id", "year", "league_id", "sub_league_id", "division_id", "g", "w", "l", "pos",
                                 "pct"],
+    # League rules: how many service years until arbitration and free agency, season length.
+    "leagues.csv": ["league_id", "rules_fa_minimum_years", "rules_salary_arbitration_minimum_years",
+                    "rules_schedule_games_per_team", "rules_minimum_salary"],
 }
 
 
@@ -159,7 +171,10 @@ def load_table(folder, filename):
         raise ExportError(f"{filename} is not one of the files this pipeline reads")
     file_path = Path(folder) / filename
     try:
-        return pd.read_csv(file_path, usecols=REQUIRED_COLUMNS[filename], low_memory=False)
+        # Only empty cells are missing values. (pandas would also read the text "NA" as missing, and
+        # North Apollo's abbreviation is NA.)
+        return pd.read_csv(file_path, usecols=REQUIRED_COLUMNS[filename], low_memory=False,
+                           keep_default_na=False, na_values=[""])
     except FileNotFoundError as error:
         raise ExportError(f"Missing file: {file_path}") from error
     except (pd.errors.EmptyDataError, pd.errors.ParserError) as error:
