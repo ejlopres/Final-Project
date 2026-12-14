@@ -115,7 +115,7 @@ def archive_snapshot(folder, archive_dir, overwrite=False):
         return season, destination
     destination.mkdir(parents=True, exist_ok=True)
     for filename in REQUIRED_COLUMNS:
-        shutil.copy2(folder / filename, destination / filename)
+        shutil.copyfile(folder / filename, destination / filename)   # contents only, so a read-only source stays editable
     logger.info("Archived season %s to %s", season, destination)
     return season, destination
 
